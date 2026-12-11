@@ -18,6 +18,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -107,10 +108,8 @@ def main():
         flag = "  <-- ACCEPTED" if verdict.startswith("EXISTS(ran") else ""
         print(f"  stop {{{key}: {value}}} -> {verdict}{flag}")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "call", [sid, "", "", {}])  # ignore
-    except Exception:  # noqa: BLE001
-        pass
     rpc(url, "logout", {"sid": sid})
 
     dest = os.path.join(os.getcwd(), "glinet_methods.json")

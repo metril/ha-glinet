@@ -9,9 +9,8 @@ from unittest.mock import MagicMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-import pytest
-
 import homeassistant
+import pytest
 
 if not getattr(homeassistant, "_glinet_stub", False):
     pytest.skip(
@@ -175,7 +174,7 @@ async def test_auth_error_raises_reauth():
 
 @pytest.mark.asyncio
 async def test_connection_error_raises_update_failed():
-    coord, client, _ = _make({("ddns", "get_status"): [GlinetConnectionError("down")]})
+    coord, _client, _ = _make({("ddns", "get_status"): [GlinetConnectionError("down")]})
     with pytest.raises(UpdateFailed):
         await coord._async_update_data()
 

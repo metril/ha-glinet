@@ -6,7 +6,6 @@ import logging
 from typing import Any
 
 import probatio as vol
-
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -114,7 +113,7 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001
+            except Exception:
                 _LOGGER.exception("Unexpected error validating GL.iNet router")
                 errors["base"] = "unknown"
             else:
@@ -161,7 +160,7 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001
+            except Exception:
                 _LOGGER.exception("Unexpected error validating GL.iNet router")
                 errors["base"] = "unknown"
             else:
@@ -196,7 +195,7 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
-            except Exception:  # noqa: BLE001
+            except Exception:
                 _LOGGER.exception("Unexpected error validating GL.iNet router")
                 errors["base"] = "unknown"
             else:

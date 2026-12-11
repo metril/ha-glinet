@@ -1,0 +1,4 @@
+# Pin the version so the rule set (ruff's defaults for this release) is stable.
+# Bump this and the CI `lint` job together.
+required-version = "==0.17.7"
+target-version = "py314"

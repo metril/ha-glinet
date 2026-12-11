@@ -18,6 +18,7 @@ Usage (password prompted, never echoed):
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -139,10 +140,8 @@ def main():
         print(f"  LED test error: {err}")
     out["_led_write_test"] = led_result
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
 
     dest = os.path.join(os.getcwd(), "glinet_write_verify.json")
     with open(dest, "w") as fh:

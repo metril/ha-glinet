@@ -189,9 +189,7 @@ async def async_setup_entry(
     def _included(desc: GlinetSensorDescription) -> bool:
         if desc.requires_config is not None and desc.requires_config not in configs:
             return False
-        if desc.gate is not None and not desc.gate(data):
-            return False
-        return True
+        return desc.gate is None or bool(desc.gate(data))
 
     entities: list[SensorEntity] = [
         GlinetSensor(coordinator, entry, desc) for desc in SENSORS if _included(desc)

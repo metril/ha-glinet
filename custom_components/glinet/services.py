@@ -6,7 +6,6 @@ import logging
 from typing import Any
 
 import probatio as vol
-
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
@@ -16,11 +15,11 @@ from homeassistant.core import (
     callback,
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers import config_validation as cv, device_registry as dr
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 
 from . import parsers
 from .api import GlinetApiClient, GlinetError
-from .coordinator import GlinetDataUpdateCoordinator
 from .const import (
     DOMAIN,
     SVC_CLIENTS,
@@ -28,6 +27,7 @@ from .const import (
     SVC_REPEATER,
     SVC_WIFI,
 )
+from .coordinator import GlinetDataUpdateCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 

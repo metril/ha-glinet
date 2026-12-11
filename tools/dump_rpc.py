@@ -17,6 +17,7 @@ numbers and booleans are preserved so field paths can be verified.
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -78,9 +79,8 @@ def redact(obj, key_hint=None):
         return {k: redact(v, k) for k, v in obj.items()}
     if isinstance(obj, list):
         return [redact(v) for v in obj]
-    if isinstance(obj, str):
-        if MAC_RE.match(obj) or IPV4_RE.match(obj):
-            return _mask(obj)
+    if isinstance(obj, str) and (MAC_RE.match(obj) or IPV4_RE.match(obj)):
+        return _mask(obj)
         if key_hint and SENSITIVE_KEY.search(str(key_hint)):
             return _mask(obj)
     return obj
@@ -137,10 +137,8 @@ def main():
             dump[label] = {"_error": str(err)}
             print(f"  {label}: {err}")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
 
     out = os.path.join(os.getcwd(), "glinet_rpc_dump.json")
     with open(out, "w") as fh:

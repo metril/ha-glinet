@@ -20,7 +20,6 @@ from .const import (
 from .coordinator import GlinetDataUpdateCoordinator
 from .entity import GlinetEntity
 
-
 PARALLEL_UPDATES = 0
 
 

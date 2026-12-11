@@ -12,6 +12,7 @@ Usage: python3 tools/verify_wifi_mode.py [host]
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import getpass
 import hashlib
@@ -20,6 +21,7 @@ import json
 import os
 import sys
 import urllib.request
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRYPT_PATH = os.path.join(HERE, "..", "custom_components", "glinet", "crypt_util.py")
@@ -63,7 +65,7 @@ def main():
     base = host if host.startswith(("http://", "https://")) else f"http://{host}"
     url = f"{base}/rpc"
     user = os.environ.get("GLINET_USER", "root")
-    pw = os.environ.get("GLINET_PASSWORD") or (open(PASS_FILE).read().strip() if os.path.exists(PASS_FILE) else getpass.getpass("pw: "))
+    pw = os.environ.get("GLINET_PASSWORD") or (Path(PASS_FILE).read_text().strip() if os.path.exists(PASS_FILE) else getpass.getpass("pw: "))
     sid = login(url, user, pw)
     print("login OK\n")
 
@@ -139,10 +141,8 @@ def main():
     print(f"\nCONFIRMED wifi.set_config shape: {confirmed_shape}")
     print(f"final 5G enabled = {read_5g_enabled()} (expect {orig_enabled})")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:
-        pass
 
 
 if __name__ == "__main__":

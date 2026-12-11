@@ -19,6 +19,7 @@ Usage:
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -151,10 +152,8 @@ def main():
         if not reverted:
             print("  !!! WARNING: could not revert — disable the VPN client in the GL.iNet UI !!!")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
     dest = os.path.join(os.getcwd(), "glinet_vpn_control.json")
     with open(dest, "w") as fh:
         json.dump(out, fh, indent=2, sort_keys=True)

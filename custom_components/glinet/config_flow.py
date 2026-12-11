@@ -32,7 +32,12 @@ from homeassistant.helpers.selector import (
 )
 
 from . import parsers
-from .api import GlinetApiClient, GlinetAuthError, GlinetConnectionError
+from .api import (
+    GlinetApiClient,
+    GlinetAuthError,
+    GlinetConnectionError,
+    GlinetInvalidResponseError,
+)
 from .const import (
     CONF_CONFIG_SCAN_INTERVAL,
     CONF_DEVICE_TRACKER_MODE,
@@ -105,6 +110,8 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await _validate(self.hass, host, password)
             except GlinetAuthError:
                 errors["base"] = "invalid_auth"
+            except GlinetInvalidResponseError:
+                errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
@@ -150,6 +157,8 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await _validate(self.hass, host, password)
             except GlinetAuthError:
                 errors["base"] = "invalid_auth"
+            except GlinetInvalidResponseError:
+                errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001
@@ -183,6 +192,8 @@ class GlinetConfigFlow(ConfigFlow, domain=DOMAIN):
                 info = await _validate(self.hass, host, password)
             except GlinetAuthError:
                 errors["base"] = "invalid_auth"
+            except GlinetInvalidResponseError:
+                errors["base"] = "invalid_response"
             except GlinetConnectionError:
                 errors["base"] = "cannot_connect"
             except Exception:  # noqa: BLE001

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 from datetime import timedelta
 from unittest.mock import patch
@@ -13,7 +14,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 if getattr(sys.modules.get("homeassistant"), "_glinet_stub", False):  # pragma: no cover
     pytest.skip("Home Assistant is stubbed", allow_module_level=True)
 
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -22,12 +23,16 @@ from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMockResponse,
+)
 
 from custom_components.glinet import upgrade_watch
 from custom_components.glinet.api import (
     GlinetApiClient,
     GlinetApiError,
     GlinetConnectionError,
+    GlinetInvalidResponseError,
 )
 from custom_components.glinet.const import DOMAIN
 from custom_components.glinet.diagnostics import async_get_config_entry_diagnostics
@@ -489,3 +494,76 @@ async def test_firmware_install_progress(hass, entry, router, monkeypatch):
     st = hass.states.get(eid)
     assert st.state == "off"
     assert st.attributes["update_percentage"] is None
+
+
+@pytest.mark.parametrize("flow", ["user", "reauth", "reconfigure"])
+async def test_config_flow_invalid_response(hass, entry, flow):
+    exc = GlinetInvalidResponseError("system.get_info")
+    with patch("custom_components.glinet.config_flow._validate", side_effect=exc):
+        if flow == "user":
+            result = await hass.config_entries.flow.async_init(
+                DOMAIN, context={"source": "user"}
+            )
+            data = {"host": "192.168.8.1", "password": "x"}
+        elif flow == "reauth":
+            result = await entry.start_reauth_flow(hass)
+            data = {"password": "x"}
+        else:
+            result = await entry.start_reconfigure_flow(hass)
+            data = {"host": "192.168.8.1", "password": "x"}
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], data
+        )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "invalid_response"}
+
+
+async def test_coordinator_invalid_response_translated(hass, entry):
+    coordinator = entry.runtime_data
+    exc = GlinetInvalidResponseError("system.get_status")
+    with patch.object(GlinetApiClient, "get_status", side_effect=exc):
+        await coordinator.async_refresh()
+    assert coordinator.last_update_success is False
+    err = coordinator.last_exception
+    assert err.translation_key == "invalid_response"
+    assert err.translation_placeholders == {"method": "system.get_status"}
+
+
+async def test_real_rpc_invalid_utf8_loads(hass, aioclient_mock):
+    """Real _rpc over mocked HTTP: a bad byte in a client name must not break setup."""
+    def reply(result: bytes) -> bytes:
+        return b'{"jsonrpc":"2.0","id":1,"result":' + result + b"}"
+
+    bodies = {
+        "challenge": reply(b'{"alg":1,"salt":"abcd1234","nonce":"n","hash-method":"md5"}'),
+        "login": reply(b'{"sid":"SID"}'),
+        ("system", "get_info"): reply(json.dumps(INFO).encode()),
+        ("system", "get_status"): reply(json.dumps(STATUS).encode()),
+        ("clients", "get_list"): reply(
+            b'{"clients":[{"mac":"aa:bb:cc:00:00:01","name":"caf\xe9","online":true}]}'
+        ),
+    }
+
+    async def post(method, url, data=None, headers=None):
+        req = data
+        if req["method"] == "call":
+            key = tuple(req["params"][1:3])
+        else:
+            key = req["method"]
+        if key in bodies:
+            return AiohttpClientMockResponse(method, url, response=bodies[key])
+        return AiohttpClientMockResponse(
+            method, url,
+            response=b'{"jsonrpc":"2.0","id":1,"error":{"code":-32601,"message":"nope"}}',
+        )
+
+    aioclient_mock.post("http://192.168.8.1/rpc", side_effect=post)
+    config_entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"host": "192.168.8.1", "password": "x"},
+        unique_id="94:83:c4:00:00:01",
+    )
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.LOADED

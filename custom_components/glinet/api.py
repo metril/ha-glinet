@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 from typing import Any
 
@@ -48,6 +49,14 @@ class GlinetConnectionError(GlinetError):
     """Raised when the router cannot be reached."""
 
 
+class GlinetInvalidResponseError(GlinetConnectionError):
+    """The router answered, but its reply could not be parsed as a JSON object."""
+
+    def __init__(self, method: str) -> None:
+        super().__init__(f"Router returned an unreadable response to {method}")
+        self.method = method
+
+
 class GlinetApiError(GlinetError):
     """Raised when the router returns an unexpected RPC error."""
 
@@ -72,6 +81,7 @@ class GlinetApiClient:
         self._sid: str | None = None
         self._rpc_id = 0
         self._auth_lock = asyncio.Lock()
+        self._bad_text_warned: set[str] = set()
 
     @property
     def base_url(self) -> str:
@@ -90,8 +100,24 @@ class GlinetApiClient:
         self._rpc_id += 1
         return self._rpc_id
 
+    def _warn_bad_text(self, label: str) -> None:
+        """Warn once per RPC label about invalid UTF-8 (never logs the payload)."""
+        if label in self._bad_text_warned:
+            return
+        self._bad_text_warned.add(label)
+        _LOGGER.warning(
+            "GL.iNet router sent text that isn't valid UTF-8 in its %s reply "
+            "(usually a device or Wi-Fi name with unusual characters). Unreadable "
+            "characters are shown as '\ufffd'. Renaming that device on the router "
+            "fixes it.",
+            label,
+        )
+
     async def _rpc(self, method: str, params: Any, timeout: float | None = None) -> Any:
         """Send a raw JSON-RPC request and return the ``result`` payload."""
+        label = method
+        if method == "call" and isinstance(params, list) and len(params) >= 3:
+            label = f"{params[1]}.{params[2]}"
         payload = {
             "jsonrpc": "2.0",
             "id": self._next_id(),
@@ -110,19 +136,23 @@ class GlinetApiClient:
                     raise GlinetConnectionError(f"HTTP {resp.status} from router")
                 if resp.status != 200:
                     raise GlinetApiError(f"HTTP {resp.status} from router")
+                raw = await resp.read()
                 try:
-                    data = await resp.json(content_type=None)
+                    text = raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    text = raw.decode("utf-8", errors="replace")
+                    self._warn_bad_text(label)
+                try:
+                    data = json.loads(text)
                 except ValueError as err:  # includes JSONDecodeError
-                    raise GlinetConnectionError(
-                        "Router returned a non-JSON response"
-                    ) from err
+                    raise GlinetInvalidResponseError(label) from err
         except aiohttp.ClientError as err:
             raise GlinetConnectionError(f"Failed to reach router: {err}") from err
         except asyncio.TimeoutError as err:
             raise GlinetConnectionError("Timed out talking to router") from err
 
         if not isinstance(data, dict):
-            raise GlinetConnectionError("Router returned a non-JSON response")
+            raise GlinetInvalidResponseError(label)
 
         if "error" in data and data["error"] is not None:
             err = data["error"]

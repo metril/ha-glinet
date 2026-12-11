@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import json
+import logging
 import os
 import sys
 
@@ -17,6 +19,7 @@ from custom_components.glinet.api import (
     GlinetApiError,
     GlinetAuthError,
     GlinetConnectionError,
+    GlinetInvalidResponseError,
 )
 from custom_components.glinet.crypt_util import crypt_password
 
@@ -32,10 +35,10 @@ class _FakeResp:
     async def __aexit__(self, *exc):
         return False
 
-    async def json(self, content_type=None):
-        if isinstance(self._body, Exception):
-            raise self._body
-        return self._body
+    async def read(self):
+        if isinstance(self._body, bytes):
+            return self._body
+        return json.dumps(self._body).encode()
 
 
 class _FakeSession:
@@ -161,17 +164,67 @@ async def test_get_clients_unwraps_list():
 
 
 @pytest.mark.asyncio
-async def test_non_json_body_raises_connection_error():
-    client = GlinetApiClient(_FakeSession([ValueError("bad json")]), "h", "pw")
-    with pytest.raises(GlinetConnectionError):
+async def test_non_json_body_raises_invalid_response():
+    client = GlinetApiClient(_FakeSession([b"{not json"]), "h", "pw")
+    with pytest.raises(GlinetInvalidResponseError):
         await client._rpc("challenge", {})
 
 
 @pytest.mark.asyncio
-async def test_non_dict_body_raises_connection_error():
+async def test_non_dict_body_raises_invalid_response():
     client = GlinetApiClient(_FakeSession([["not", "a", "dict"]]), "h", "pw")
-    with pytest.raises(GlinetConnectionError):
+    with pytest.raises(GlinetInvalidResponseError) as exc:
         await client._rpc("challenge", {})
+    assert exc.value.method == "challenge"
+    assert isinstance(exc.value, GlinetConnectionError)
+
+
+def _clients_client(*bodies):
+    client = GlinetApiClient(_FakeSession(list(bodies)), "host", "pw")
+    client._sid = "SID"
+    return client
+
+
+def _clients_bytes(name: bytes) -> bytes:
+    return b'{"result":{"clients":[{"mac":"aa","name":"' + name + b'"}]}}'
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [b"caf\xe9", b"caf\xc3"])
+async def test_invalid_utf8_is_replaced(name):
+    client = _clients_client(_clients_bytes(name))
+    clients = await client.get_clients()
+    assert clients[0]["name"] == "caf\ufffd"
+
+
+@pytest.mark.asyncio
+async def test_invalid_utf8_warns_once_per_label_without_payload(caplog):
+    client = _clients_client(
+        _clients_bytes(b"secret\xe9"), _clients_bytes(b"secret\xe9")
+    )
+    with caplog.at_level(logging.WARNING):
+        await client.get_clients()
+        await client.get_clients()
+    warnings = [r for r in caplog.records if "UTF-8" in r.getMessage()]
+    assert len(warnings) == 1
+    assert "clients.get_list" in warnings[0].getMessage()
+    assert "secret" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_raw_control_char_stays_strict():
+    client = _clients_client(_clients_bytes(b"a\x01b"))
+    with pytest.raises(GlinetInvalidResponseError) as exc:
+        await client.get_clients()
+    assert exc.value.method == "clients.get_list"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [b"", b"<html>nope</html>"])
+async def test_empty_or_html_body_invalid_response(body):
+    client = _clients_client(body)
+    with pytest.raises(GlinetInvalidResponseError):
+        await client.get_clients()
 
 
 @pytest.mark.asyncio

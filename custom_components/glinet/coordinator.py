@@ -24,6 +24,7 @@ from .api import (
     GlinetAuthError,
     GlinetConnectionError,
     GlinetError,
+    GlinetInvalidResponseError,
 )
 from .const import (
     CONF_CONFIG_SCAN_INTERVAL,
@@ -199,6 +200,12 @@ class GlinetDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             configs = await self._fetch_optional()
         except GlinetAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
+        except GlinetInvalidResponseError as err:
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="invalid_response",
+                translation_placeholders={"method": err.method},
+            ) from err
         except GlinetConnectionError as err:
             raise UpdateFailed(str(err)) from err
         except GlinetError as err:

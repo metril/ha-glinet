@@ -27,6 +27,7 @@
     },
     "error": {
       "cannot_connect": "Failed to connect to the router.",
+      "invalid_response": "The router answered, but its reply couldn't be read. Check that the address points to the GL.iNet router and that it runs firmware 4.x.",
       "invalid_auth": "Invalid password.",
       "unknown": "Unexpected error."
     },
@@ -297,6 +298,9 @@
     }
   },
   "exceptions": {
+    "invalid_response": {
+      "message": "The router's reply to {method} couldn't be read."
+    },
     "device_not_found": {
       "message": "Device {device_id} is not a GL.iNet router known to Home Assistant."
     },

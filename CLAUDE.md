@@ -251,6 +251,7 @@ connection). Treat router→ap as the user's deliberate, disruptive action.
 - Auth failures are classified by RPC code (`-32000`/`-32002`) only, never message text;
   non-JSON → `GlinetConnectionError`, malformed error → `GlinetApiError`; re-login happens
   only if `_sid` still equals the sid that failed (no thundering re-login).
+- Responses are read as bytes and decoded UTF-8 with `errors="replace"` (one warning per RPC label, never the payload); unparseable/non-dict replies raise `GlinetInvalidResponseError(GlinetConnectionError)` (`.method`) → config flow `invalid_response`, coordinator translated `UpdateFailed`.
 - `parsers.client_count`: counts online clients when any client has an `online` field
   (0 if all offline); all clients only if none carry the field.
 - Services invalidate relevant keys and refresh the coordinator after writes; config-flow

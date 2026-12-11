@@ -23,14 +23,18 @@ Writes redacted findings to glinet_ui_methods.json (gitignored).
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
 import json
+import logging
 import os
 import re
 import sys
 import urllib.request
+
+_LOGGER = logging.getLogger(__name__)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRYPT_PATH = os.path.join(HERE, "..", "custom_components", "glinet", "crypt_util.py")
@@ -137,7 +141,8 @@ def fetch_asset(base, path, sid):
                     body = resp.read()
                 if len(body) > 2000 and b"<html" not in body[:200].lower():
                     return body.decode("utf-8", "replace"), headers
-            except Exception:  # noqa: BLE001
+            except Exception:
+                _LOGGER.debug("probe failed", exc_info=True)
                 continue
     return "", {}
 
@@ -220,12 +225,10 @@ def main():
 
     # Also pull every dotted rpc-ish call("svc","method") style occurrence.
     call_pairs = sorted(set(re.findall(r'["\']([a-z][a-z0-9_-]+)["\']\s*,\s*["\']([a-z][a-z0-9_]+)["\']', js_all)))
-    findings["call_pairs_sample"] = ["{}.{}".format(a, b) for a, b in call_pairs][:400]
+    findings["call_pairs_sample"] = [f"{a}.{b}" for a, b in call_pairs][:400]
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
 
     out = os.path.join(os.getcwd(), "glinet_ui_methods.json")
     with open(out, "w") as fh:

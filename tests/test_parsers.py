@@ -7,6 +7,8 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
+from datetime import UTC
+
 from custom_components.glinet import parsers
 
 
@@ -401,9 +403,9 @@ def test_wifi_band_and_guest():
 
 
 def test_boot_time():
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
-    now = datetime(2026, 10, 3, 12, 0, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 10, 3, 12, 0, 0, tzinfo=UTC)
     assert parsers.boot_time(3600, now) == now - timedelta(hours=1)
     assert parsers.boot_time(0, now) == now
     assert parsers.boot_time(10053.55, now) == now - timedelta(seconds=10053.55)

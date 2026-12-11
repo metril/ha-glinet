@@ -18,6 +18,7 @@ Usage (password prompted, never echoed):
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -47,11 +48,12 @@ def redact(obj, key_hint=None):
         return {k: redact(v, k) for k, v in obj.items()}
     if isinstance(obj, list):
         return [redact(v) for v in obj]
-    if isinstance(obj, str):
-        if MAC_RE.match(obj) or IPV4_RE.match(obj) or (
-            key_hint and SENSITIVE_KEY.search(str(key_hint))
-        ):
-            return f"<str:{len(obj)}>"
+    if isinstance(obj, str) and (
+        MAC_RE.match(obj)
+        or IPV4_RE.match(obj)
+        or (key_hint and SENSITIVE_KEY.search(str(key_hint)))
+    ):
+        return f"<str:{len(obj)}>"
     return obj
 
 
@@ -143,10 +145,8 @@ def main():
             out[f"{service}.{method}"] = redact(res)
             print(f"  {service}.{method}: OK  ->  {json.dumps(redact(res))[:160]}")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
 
     out["_found"] = found
     dest = os.path.join(os.getcwd(), "glinet_vpn_discovery.json")

@@ -26,6 +26,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@86d4564712fa02543c808e3a693dd04f9d3f8361 # master (pinned)
 
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint (ruff)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: pip install ruff==0.17.7
+      - run: ruff check --output-format github .
+
   test-shard:
     runs-on: ubuntu-latest
     name: Unit tests (shard ${{ matrix.group }})

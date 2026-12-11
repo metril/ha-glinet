@@ -148,7 +148,7 @@ class GlinetApiClient:
                     raise GlinetInvalidResponseError(label) from err
         except aiohttp.ClientError as err:
             raise GlinetConnectionError(f"Failed to reach router: {err}") from err
-        except asyncio.TimeoutError as err:
+        except TimeoutError as err:
             raise GlinetConnectionError("Timed out talking to router") from err
 
         if not isinstance(data, dict):

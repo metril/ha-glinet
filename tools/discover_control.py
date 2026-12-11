@@ -23,6 +23,7 @@ Writes redacted findings to glinet_control_discovery.json (gitignored).
 
 from __future__ import annotations
 
+import contextlib
 import getpass
 import hashlib
 import importlib.util
@@ -31,6 +32,7 @@ import os
 import re
 import sys
 import urllib.request
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CRYPT_PATH = os.path.join(HERE, "..", "custom_components", "glinet", "crypt_util.py")
@@ -89,9 +91,8 @@ def redact(obj, hint=None):
         return {k: redact(v, k) for k, v in obj.items()}
     if isinstance(obj, list):
         return [redact(v) for v in obj[:8]]  # cap long lists
-    if isinstance(obj, str):
-        if MAC_RE.match(obj) or IPV4_RE.match(obj) or (hint and SENSITIVE.search(str(hint))):
-            return f"<str:{len(obj)}>"
+    if isinstance(obj, str) and (MAC_RE.match(obj) or IPV4_RE.match(obj) or (hint and SENSITIVE.search(str(hint)))):
+        return f"<str:{len(obj)}>"
     return obj
 
 
@@ -174,12 +175,12 @@ def main():
     username = os.environ.get("GLINET_USER", "root")
     password = os.environ.get("GLINET_PASSWORD")
     if not password and os.path.exists(PASS_FILE):
-        password = open(PASS_FILE).read().strip()
+        password = Path(PASS_FILE).read_text().strip()
     if not password:
         password = getpass.getpass("Router admin password: ")
 
     sid = login(url, username, password)
-    print(f"login OK\n")
+    print("login OK\n")
 
     findings = {"reads": {}, "existence": {}}
 
@@ -214,10 +215,8 @@ def main():
             findings["existence"][label] = {"error": str(err)}
             print(f"  {label}: ERR {err}")
 
-    try:
+    with contextlib.suppress(Exception):
         rpc(url, "logout", {"sid": sid})
-    except Exception:  # noqa: BLE001
-        pass
 
     out = os.path.join(os.getcwd(), "glinet_control_discovery.json")
     with open(out, "w") as fh:

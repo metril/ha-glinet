@@ -154,9 +154,7 @@ async def async_setup_entry(
     def _included(desc: GlinetBinarySensorDescription) -> bool:
         if desc.requires_config is not None and desc.requires_config not in configs:
             return False
-        if desc.gate is not None and not desc.gate(data):
-            return False
-        return True
+        return desc.gate is None or bool(desc.gate(data))
 
     async_add_entities(
         GlinetBinarySensor(coordinator, entry, desc)

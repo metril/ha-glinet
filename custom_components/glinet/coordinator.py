@@ -8,8 +8,8 @@ integration, this polls on a user-configurable interval.
 
 from __future__ import annotations
 
-from datetime import timedelta
 import logging
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry

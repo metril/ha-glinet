@@ -91,6 +91,7 @@ Home Assistant custom integration (HACS) for **GL.iNet firmware-4.x routers**
   `tests/test_integration_ha.py` needs `pytest-homeassistant-custom-component`
   (`requirements_test_ha.txt`); CI runs it in the `test-ha` job, which the `tests` aggregator
   requires. Locally: `uv pip install -r requirements_test_ha.txt && uv run pytest -n auto`.
+  It pins HA's `package_constraints.txt` via `-c`; bump that version together with the harness.
 
 ## v0.10.0 notes (firmware install progress)
 

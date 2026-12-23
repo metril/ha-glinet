@@ -2,3 +2,6 @@
 # Home Assistant, so this does NOT include requirements_test.txt.
 pytest-homeassistant-custom-component==0.13.375
 pytest-xdist==3.8.0
+# HA's own pins for transitive deps (else they float and break the harness). The version must
+# match the homeassistant version the harness pins, so bump both together.
+-c https://raw.githubusercontent.com/home-assistant/core/2026.10.4/homeassistant/package_constraints.txt

@@ -24,7 +24,7 @@ jobs:
     name: Hassfest Validation
     steps:
       - uses: actions/checkout@v7
-      - uses: home-assistant/actions/hassfest@86d4564712fa02543c808e3a693dd04f9d3f8361 # master (pinned)
+      - uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
 
   lint:
     runs-on: ubuntu-latest
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install ruff==0.17.7
+      - run: pip install ruff==0.17.8
       - run: ruff check --output-format github .
 
   test-shard:
